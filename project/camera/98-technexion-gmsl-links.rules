@@ -1,0 +1,17 @@
+# Resolve the I2C endpoint in the VI name to its live device-tree node.
+SUBSYSTEM!="video4linux", GOTO="technexion_gmsl_end"
+KERNEL!="video[0-9]*", GOTO="technexion_gmsl_end"
+DEVPATH!="/devices/platform/tegra-capture-vi/video4linux/*", GOTO="technexion_gmsl_end"
+ENV{ID_V4L_CAPABILITIES}!="*:capture:*", GOTO="technexion_gmsl_end"
+ATTR{name}!="vi-output, *", GOTO="technexion_gmsl_end"
+PROGRAM=="/usr/bin/cat /sys%p/name", RESULT=="vi-output, * *-*", ENV{.TN_GMSL_I2C}="%c{3}"
+ENV{.TN_GMSL_I2C}!="?*", GOTO="technexion_gmsl_end"
+
+# Match the sensor nodes in mux channel 1, where tevs@39 through tevs@3c
+# correspond to MAX96724 Links A through D.
+PROGRAM=="/usr/bin/readlink -f /sys/bus/i2c/devices/$env{.TN_GMSL_I2C}/of_node", ENV{.TN_GMSL_NODE}="%c"
+ENV{.TN_GMSL_NODE}=="/sys/firmware/devicetree/base/bus@0/i2c@3180000/tca9545@73/i2c@1/tevs@39", SYMLINK+="cam-A cam-front"
+ENV{.TN_GMSL_NODE}=="/sys/firmware/devicetree/base/bus@0/i2c@3180000/tca9545@73/i2c@1/tevs@3a", SYMLINK+="cam-B"
+ENV{.TN_GMSL_NODE}=="/sys/firmware/devicetree/base/bus@0/i2c@3180000/tca9545@73/i2c@1/tevs@3b", SYMLINK+="cam-C"
+ENV{.TN_GMSL_NODE}=="/sys/firmware/devicetree/base/bus@0/i2c@3180000/tca9545@73/i2c@1/tevs@3c", SYMLINK+="cam-D cam-rear"
+LABEL="technexion_gmsl_end"

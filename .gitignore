@@ -1,0 +1,61 @@
+# macOS OS files
+.DS_Store
+._*
+.AppleDouble
+.LSOverride
+.Spotlight-V100
+.Trashes
+
+# Windows OS & Excel/Office temp files
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+[Dd]esktop.ini
+$RECYCLE.BIN/
+*.lnk
+*.cab
+*.msi
+*.msix
+*.msm
+*.msp
+~$*
+
+# Python bytecode & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+*.egg-info/
+
+# Runtime test logs & exported board reports
+reports/
+project/test_logs/
+project/sim_test_logs/
+*.log
+
+# Sensor validation results (camera_v4l2.py / lidar_livox.py write them under
+# the directory they are run from, so match at any depth)
+camera-results/
+lidar-results/
+
+# Per-machine LiDAR port / LiDAR IP / destination IP, written on the board
+# (lidar/lidar_flow.md section 3.5). Differs per unit, never commit it.
+project/lidar/configure
+
+# Offline apt cache metadata (keep .deb / .whl files tracked)
+project/offline_pkgs/deb/partial/
+project/offline_pkgs/deb/lock
+
+# Temporary & IDE files
+agx_askpass_*.sh
+agx_askpass_*.bat
+agx_askpass_*.cmd
+*.tmp
+*.bak
+*.swp
+*.swo
+.vscode/
+.idea/

@@ -1,0 +1,188 @@
+#!/bin/bash
+### BEGIN INIT INFO
+# Provides:				EMUC-B2S3 CAN FD
+# Required-Start:		$local_fs $remote_fs $syslog $network $time
+# Required-Stop:		$local_fs $remote_fs $syslog $network 
+# Default-Start:		2 3 4 5
+# Default-Stop:			0 1 6
+# Short-Description:	INNODISK CAN Bus Starter
+# Description:			INNODISK CAN Bus Starter, used for setup canbus
+### END INIT INFO
+
+### parameter
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+CONFIG_DIR="/etc/script_cfgs"
+IS_FIRST=1
+
+do_start()
+{
+    #--- Check device configs ---#
+    cd $CONFIG_DIR
+    ./check_cfgs.sh
+    RET=$?
+
+    if [ $RET -ne 0 ]; then
+        cd $SCRIPT_DIR
+        exit 1
+    fi
+
+    cd $SCRIPT_DIR
+
+    #--- Start SocketCAN process ---#
+    for cfg_file in $CONFIG_DIR/dev_*.sh; do
+        unset enable dev_name socket_name baudrate datarate fd_mode error_type
+        . "$cfg_file"
+
+        if [ "$enable" = "0" ]; then
+            continue
+        fi
+
+        #--- Load modules on first boot ---#
+        if [ "$IS_FIRST" -eq 1 ]; then
+            sudo pkill -2 emucd_64
+            sleep 0.2
+            sudo rmmod emuc2socketcan
+            # sudo insmod /etc/init.d/emuc2socketcan.ko
+            sudo modprobe emuc2socketcan
+            sudo service ModemManager stop
+            IS_FIRST=0
+        fi
+
+        #--- Execute utility & Start SocketCAN ---#
+        echo "emuc: start $dev_name (port: $socket_name)" > /dev/kmsg
+
+        timeout=60
+
+        #--- check emuc_64 ---#
+        str_dev=""
+        check_times=0
+        while [ "${str_dev}" == "" ]
+        do
+            set -- $socket_name
+            if [ $# -eq 1 ]; then
+                emucd_64 -f${fd_mode} -s${baudrate} -d${datarate} -e${error_type} ${dev_name} ${socket_name} "${dev_name}(unused)"
+            else
+                emucd_64 -f${fd_mode} -s${baudrate} -d${datarate} -e${error_type} ${dev_name} ${socket_name}
+            fi
+
+            sleep 0.2
+
+            if command -v ifconfig &> /dev/null
+            then
+                str_dev=$(ifconfig -a |grep $1)
+            elif command -v ip &> /dev/null
+            then
+                str_dev=$(ip addr |grep $1)
+            else
+                echo "emuc: ip & ifconfig command could not be found" > /dev/kmsg
+                exit 0
+            fi
+
+            check_times=$((${check_times}+1))
+            if [ ${check_times} -ge ${timeout} ]; then
+                exit 0
+            fi
+        done
+        echo "emuc: ${dev_name} reg!" > /dev/kmsg
+
+        #--- check socketcan ---#
+        for name in $socket_name; do
+            str_socketcan=""
+            check_times=0
+            while [ "${str_socketcan}" == "" ]
+            do
+                if command -v ifconfig >/dev/null 2>&1
+                then
+                    sudo ifconfig ${name} txqueuelen 1000
+                    sudo tc qdisc add dev ${name} root handle 1: pfifo
+                    sudo ifconfig ${name} up
+                    sleep 0.2
+                    str_socketcan=$(ifconfig |grep ${name})
+                elif command -v ip >/dev/null 2>&1
+                then
+                    sudo ip link set ${name} txqueuelen 1000
+                    sudo tc qdisc add dev ${name} root handle 1: pfifo
+                    sudo ip link set ${name} up
+                    sleep 0.2
+                    str_socketcan=$(ip addr |grep -E ${name}.*UP)
+                else
+                    echo "emuc: ip & ifconfig command could not be found" > /dev/kmsg
+                    exit 0
+                fi
+
+                check_times=$((${check_times}+1))
+                if [ ${check_times} -ge ${timeout} ]; then
+                    exit 0
+                fi
+            done
+            echo "emuc: ${name} up!" > /dev/kmsg
+        done
+    done
+}
+
+complete_stop_process()
+{
+    #--- Check device configs ---#
+    cd $CONFIG_DIR
+    ./check_cfgs.sh
+    RET=$?
+
+    if [ $RET -ne 0 ]; then
+        cd $SCRIPT_DIR
+        exit 1
+    fi
+
+    cd $SCRIPT_DIR
+
+    #--- Stop SocketCAN process ---#
+    for cfg_file in $CONFIG_DIR/dev_*.sh; do
+        unset enable socket_name
+        . "$cfg_file"
+
+        if [ "$enable" = "0" ]; then
+            continue
+        fi
+
+        #--- Stop SocketCAN ---#
+        for name in $socket_name; do
+            echo "stop $name"
+            if command -v ifconfig >/dev/null 2>&1
+            then
+                sudo ifconfig ${name} down
+                sudo tc qdisc del dev ${name} root
+            elif command -v ip >/dev/null 2>&1
+            then
+                sudo ip link set ${name} down
+                sudo tc qdisc del dev ${name} root
+            else
+                echo "ip & ifconfig command could not be found"
+            fi
+        done
+    done
+}
+
+do_stop()
+{
+    #--- If you need a complete stop process ---#
+    # complete_stop_process
+
+    sudo pkill -2 emucd_64
+}
+
+# Carry out specific functions when asked to by the system
+case "$1" in
+  start)
+    echo "emuc: Starting run_emucd" > /dev/kmsg
+    do_start
+    ;;
+  stop)
+    echo "emuc: Stopping run_emucd" > /dev/kmsg
+    do_stop
+    ;;
+  *)
+    echo "emuc: Usage: /etc/init.d/blah {start|stop}" > /dev/kmsg
+    exit 1
+    ;;
+esac
+ 
+exit 0
