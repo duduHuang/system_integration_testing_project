@@ -32,7 +32,7 @@ Jetson 序號（機器編號）不用手動記：指令裡的 `"$(tr -d '\0' < /
 
 - 硬體接好：前後相機、LiDAR、USB Sensor Board、USB MIC、FN990（含 SIM 卡）、Wi-Fi/BT 模組、GPS 天線。
 - 整個 `project/` 資料夾複製到感知板的 `~/Documents/AGX_SOM_Board_Test/project`。複製前確認裡面沒有別台留下的 `lidar/configure`。
-- 運動板的準備和測試另見 [MOTION_RUN_STEPS.md](MOTION_RUN_STEPS.md)。
+- 運動板接在第 18 步之後測，見下面的「運動板測試」和 [MOTION_RUN_STEPS.md](MOTION_RUN_STEPS.md)。
 - 感知板上要有 `syncrobotic` 帳號。
 
 ## A. 安裝（階段 1、2）
@@ -303,6 +303,16 @@ sudo ss -ulpn | grep -E ':56[234]01'
 
 狀態一直是 `ERROR`（故障碼 `0x0210xxxx`–`0x0219xxxx`）時，照 `lidar/lidar_flow.md` 第 6 節做確實的斷電再上電。
 
+## 運動板測試（接在第 18 步之後）
+
+感知板做完第 18 步，先**不要**做第 19、20 步。從感知板連到運動板（`ssh nvidia@192.168.10.200`），照 [MOTION_RUN_STEPS.md](MOTION_RUN_STEPS.md) 第 1–7 步做：
+
+- 第 1 步：在感知板上確認連線、傳檔，再登入運動板。
+- 第 2–6 步：在運動板上補執行權限，再做 MB-01 到 MB-04。第 5、6 步要機器狗架高、急停可及。
+- 第 7 步：離開運動板，在感知板上把結果拉回 `motion-results/`。
+
+運動板一定要排在第 4 步斷電重開之後：電池鍵斷電時兩塊板一起斷電。回到感知板後接著做第 19、20 步。
+
 ## E. 收尾（階段 7）
 
 ### 19. 還原臨時 IP（第 12 步或「之後每次開機」有加才做）
@@ -322,7 +332,8 @@ sudo ss -ulpn | grep -E ':56[234]01'
 - `test_logs/`（第 15、16 步）
 - `camera-results/`、`lidar-results/`
 - `lidar/configure`
-- 運動板的結果（見 [MOTION_RUN_STEPS.md](MOTION_RUN_STEPS.md) 第 7 步）
+- `motion-results/`（運動板的 `test_logs/`、`imu-results/`，[MOTION_RUN_STEPS.md](MOTION_RUN_STEPS.md) 第 7 步拉回）
+- 運動板序號、運動板第 5 步啟動腳本的完整輸出
 
 另外在 `lidar/lidar_flow.md` 的附錄補一列這台的埠、兩個 IP 和判定。
 

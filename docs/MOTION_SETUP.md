@@ -28,7 +28,7 @@
 |---|---|---|
 | 主機名稱 | `tegra-ubuntu` | 已確認（實機） |
 | 帳號 | `nvidia` | 已確認（實機） |
-| IP | `192.168.1.120`，經感知板（`192.168.10.100`）連入 | 來自 `imu/README.md` |
+| IP | `192.168.10.200`，和感知板（`192.168.10.100`）同網段，從感知板直接 `ssh` | 使用者提供（2026-12-11）。`imu/README.md` 和 `BOARD_DISCOVERY_arc6n0-syr.md` 記的 `192.168.1.120` 是舊紀錄 |
 | 專案路徑 | CAN 程式放 `~/project/`（`/home/nvidia/project/`）；IMU 程式放 `~/` | 實機用法 |
 | 型號 | 硬體探查紀錄 `BOARD_DISCOVERY_arc6n0-syr.md` 記為 Orin Nano Super 開發套件，不是 AGX Orin | **待確認** |
 | CAN 轉接器 | 兩個 Innodisk EMUC USB 轉 CAN（USB ID `196d:f001`），驅動 `emuc2socketcan.ko`、常駐程式 `emucd_64` v4.3 | 已確認（實機） |
@@ -53,7 +53,7 @@
 
 `can_adapter_check.py`、`innodisk_can_rename_start.sh` 都預設 `motor_can/` 在同一層，不要拆開放。
 
-**傳檔方式待確認**：`imu/README.md` 第 4 節寫的是從筆電經感知板跳到運動板（`scp -J`），各人環境不一定能這樣連。
+**傳檔方式**：從感知板 `scp` 過去。感知板在階段 0 已複製整個 `project/`，其中的 `motion_board_module/` 就是來源；指令見 [MOTION_RUN_STEPS.md](MOTION_RUN_STEPS.md) 第 1 步。`imu/README.md` 第 4 節的「從筆電經感知板跳到運動板（`scp -J`）」是舊做法，IP 也是舊的。
 
 ### 執行權限
 
@@ -147,6 +147,6 @@ D6 收到 0 個封包本身分不出是馬達不主動送資料，還是沒接�
 ## 目前流程沒有涵蓋的部分
 
 - **MB-05 BMS（`can0`）**：判定程式和門檻還沒做。現有的 `bms_can/` 程式只顯示資料，會送 `0x87`／`0x86`。
-- **MB-06 急停按鈕、MB-07 狀態燈、MB-08 BNO085**：接線或安裝位置待確認，還沒有測試程式。
+- **MB-06 急停按鈕、MB-07 狀態燈**：接線待確認，還沒有測試程式。
 - **腿位對應**：MB-04 只確認每個介面都有 ID 2、3、4 的馬達回覆，分不出是哪一條腿。要等會讓馬達出力的測試項才能驗。
 - **測完要不要關掉 CAN 介面**：MB-03 之後 `emucd_64` 一直在跑、介面保持啟用，會不會影響之後 `g2_deploy_rs` 啟動，目前不知道。

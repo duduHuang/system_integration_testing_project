@@ -4,8 +4,12 @@
 > 各項目的說明、前置條件和排除方式見同資料夾的 [MOTION_SETUP.md](MOTION_SETUP.md)。感知板（AI 板）的步驟仍在 [RUN_STEPS.md](RUN_STEPS.md)。
 >
 > 第 4–6 步（含 2026-12-10 修改過的 `innodisk_can_rename_start.sh`）已在 2026-12-11 實機照本文件跑過，都 PASS。
+>
+> **在整機流程中的位置**：感知板做完 [RUN_STEPS.md](RUN_STEPS.md) 第 1–18 步後，從感知板 `ssh` 到運動板做這份第 1–7 步，回到感知板後再做 RUN_STEPS 第 19、20 步。第 1 步的連線、傳檔和第 7 步的拉回結果（2026-12-11 加入）尚未照本文件實機跑過。
 
-除非另外註明，所有指令都在運動板（帳號 `nvidia`）的 `~/project` 下執行。
+運動板 IP `192.168.10.200`，帳號 `nvidia`；感知板是 `192.168.10.100`，同一網段，直接連線。每次 `ssh`、`scp` 都要輸入運動板的密碼。
+
+除非另外註明，所有指令都在運動板的 `~/project` 下執行。標「在感知板上」的指令要在感知板的專案資料夾 `~/Documents/AGX_SOM_Board_Test/project` 下執行。
 
 ## 全程禁止
 
@@ -15,14 +19,40 @@
 
 ## A. 準備
 
-### 1. 放好檔案
+### 1. 連到運動板、放好檔案
 
-照 `MOTION_SETUP.md` 的「要放到運動板的檔案」：
+**在感知板上**確認連得到：
+
+```bash
+ping -c 3 192.168.10.200
+```
+
+通過條件：有回應。
+
+**在感知板上**傳檔（新機器或程式有更新時才做；會覆蓋運動板上同名的檔案，運動板已經有這些檔案而且沒更新時跳過）。來源是階段 0 一起複製過來的 `motion_board_module/`：
+
+```bash
+cd ~/Documents/AGX_SOM_Board_Test/project/motion_board_module && ssh nvidia@192.168.10.200 'mkdir -p ~/project' && scp imu/imu_yis.py nvidia@192.168.10.200:~/ && scp -r can_adapter_check.py can_iface_check.py motor_can_check.py innodisk_can_rename_start.sh motor_can nvidia@192.168.10.200:~/project/
+```
+
+放置位置照 `MOTION_SETUP.md` 的「要放到運動板的檔案」：
 
 - `imu/imu_yis.py` → `~/`
 - `can_adapter_check.py`、`can_iface_check.py`、`motor_can_check.py`、`innodisk_can_rename_start.sh`、整個 `motor_can/` → `~/project/`，放在同一層
 
-確認：
+**在感知板上**登入運動板，之後第 1–7 步的運動板指令都在這個連線裡下：
+
+```bash
+ssh nvidia@192.168.10.200
+```
+
+```bash
+hostname; whoami
+```
+
+通過條件：`tegra-ubuntu`、`nvidia`。
+
+確認檔案：
 
 ```bash
 ls ~/imu_yis.py ~/project/can_adapter_check.py ~/project/can_iface_check.py ~/project/motor_can_check.py ~/project/innodisk_can_rename_start.sh ~/project/motor_can/emucd_64
@@ -109,18 +139,30 @@ python3 motor_can_check.py
 
 ## C. 收尾
 
-### 7. 保存結果
+### 7. 把結果拉回感知板
 
-和感知板的結果放在一起，以**感知板**的 Jetson 序號命名（整機一份 SIT 報告）。另外記下運動板自己的序號：
+先在運動板上記下運動板自己的序號，然後離開運動板：
 
 ```bash
 tr -d '\0' < /proc/device-tree/serial-number; echo
 ```
 
-收集：
+```bash
+exit
+```
 
-- `~/project/test_logs/`（第 4–6 步的 log 和 JSON）
-- `~/project/imu-results/`（第 3 步）
-- 第 5 步啟動腳本的完整輸出
+**在感知板上**把運動板的結果複製到感知板的 `motion-results/`：
+
+```bash
+cd ~/Documents/AGX_SOM_Board_Test/project && mkdir -p motion-results && scp -r 'nvidia@192.168.10.200:~/project/test_logs' 'nvidia@192.168.10.200:~/project/imu-results' motion-results/
+```
+
+通過條件：`motion-results/test_logs/`、`motion-results/imu-results/` 都有這次的檔案。
+
+- `test_logs/`：第 4–6 步的 log 和 JSON。
+- `imu-results/`：第 3 步的結果。IMU 若不是照第 3 步在 `~/project` 下執行，結果會在執行時所在目錄的 `imu-results/`，照 `imu_yis.py` 最後印出的「結果資料夾」路徑改拉那個資料夾。
+- 第 5 步啟動腳本的完整輸出和運動板序號，另外記下來。
+
+這些和感知板的結果放在一起，以**感知板**的 Jetson 序號命名（整機一份 SIT 報告）。接著回到 [RUN_STEPS.md](RUN_STEPS.md) 做第 19、20 步。
 
 整機的 SIT 報告用 [SIT_REPORT_TEMPLATE.md](SIT_REPORT_TEMPLATE.md) 填寫，運動板 MB-01 到 MB-04 的項目都標了對應這份的步驟。

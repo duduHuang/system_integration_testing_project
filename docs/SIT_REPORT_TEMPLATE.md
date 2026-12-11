@@ -63,7 +63,6 @@
 | MB-05 | BMS 讀值（can0） | `bms_can/bms_can0_monitor.py` 或 `bms_soc_voltage_logger.py` | 有收到資料；電芯壓差、溫度、SOC 的門檻待定 | | 待定：判定程式和門檻還沒做；程式會送 `0x87`／`0x86` |
 | MB-06 | 急停按鈕輸入 | 讀 GPIO02、GPIO04 | 按下和放開時讀值會改變 | | 實際接線待確認；GPIO02 的腳位名稱兩個檔案寫的不一樣（PP.06／PAC.05） |
 | MB-07 | 狀態燈（WS2814） | `led_ws2814/ws2814_x4_and_estop_system.py` 目視 | 4 顆燈都亮，顏色正確 | | |
-| MB-08 | BNO085 IMU | 待定 | 待定 | | 裝在哪塊板、用哪個 UART 待確認 |
 
 ## 5. 跨板整合項目
 
@@ -101,10 +100,9 @@ AI 板照 [RUN_STEPS.md](RUN_STEPS.md) 第 20 步、運動板照 [MOTION_RUN_STE
 - `offline_setup.sh`、`check_env.py`、`install_camera.sh --verify` 的輸出
 - `test_logs/`（`board_test` 的 log 和 JSON）
 - `camera-results/`、`lidar-results/`
-- 運動板 `~/project/imu-results/`
+- 感知板上的 `motion-results/`（運動板的 `test_logs/`、`imu-results/`，MOTION_RUN_STEPS 第 7 步拉回）
 - `lidar/configure`
 - 第 8 步的相機截圖（如果有）
-- 運動板 `/home/nvidia/project/test_logs/`（`can_adapter_check`、`can_iface_check`、`motor_can_check` 的 log 和 JSON）
 - 運動板和跨板其他項目的指令輸出
 
 ## 待確認事項
@@ -116,4 +114,3 @@ AI 板照 [RUN_STEPS.md](RUN_STEPS.md) 第 20 步、運動板照 [MOTION_RUN_STE
 | 運動板型號（`BOARD_DISCOVERY` 記為 Orin Nano Super 開發套件，不是 AGX Orin） | 整機資訊 |
 | 兩塊板之間的連接方式 | SYS-01、SYS-05 |
 | GPIO02、GPIO04 實際接到什麼 | MB-06 |
-| BNO085 裝在哪塊板 | MB-08 |
