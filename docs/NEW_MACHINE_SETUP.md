@@ -2,11 +2,13 @@
 
 > 2026-12-04 整理，2026-12-07、2026-12-08 更新。
 >
-> **只要照順序下指令**：看同資料夾的 [RUN_STEPS.md](RUN_STEPS.md)（24 步，含每一步的通過條件）。本文件是各階段的說明、已知問題和排除方式。
+> **只要照順序下指令**：看同資料夾的 [RUN_STEPS.md](RUN_STEPS.md)（20 步，含每一步的通過條件）。本文件是各階段的說明、已知問題和排除方式。
+>
+> **運動板**（IMU、CAN、馬達）2026-12-11 起另寫在 [MOTION_SETUP.md](MOTION_SETUP.md) 和 [MOTION_RUN_STEPS.md](MOTION_RUN_STEPS.md)。
 >
 > **路徑說明**：本文件在 `docs/`。文中沒有特別註明的路徑（例如 `camera/README.md`、`lidar/lidar_flow.md`、`i2c/i2c.py`）都相對於 `project/`。
 >
-> **已在 Orin 實機跑過**：三個感測器驗證程式（IMU、相機、LiDAR，2026-11-26／27）、MCU I2C 轉接器的讀回，以及單獨執行的 `camera/install_camera.sh`（相機驅動安裝）。
+> **已在 Orin 實機跑過**：相機、LiDAR 驗證程式（2026-11-26／27；運動板的 IMU 見 `MOTION_SETUP.md`）、MCU I2C 轉接器的讀回，以及單獨執行的 `camera/install_camera.sh`（相機驅動安裝）。
 >
 > **尚未在 Orin 上跑過**：
 >
@@ -38,7 +40,7 @@
 
 - **不要碰 GPIO35**（PH.00，J30 pin 18）：接著蜂鳴器。`lidar_pwr.py test` 也禁止使用。2026-12-08 起本專案的 `lidar/lidar_pwr.py` 已拿掉 `GPIO35` 和 `test` 兩個選項；板子上若還留著舊版檔案，這條規則照樣適用。
 - **不要用 `reboot`**：要重開時，先 `sync && sudo poweroff`，再按電池鍵斷電，等 10 秒以上再開機。
-- CAN 測試只照 MB-02 到 MB-04 的程式做（BMS 另定）。會送訊框或可能讓馬達動作的程式，執行前要機器狗架高、急停可及、Rust 控制程式沒在跑。
+- 運動板（CAN、馬達）的規則見 [MOTION_SETUP.md](MOTION_SETUP.md)。
 - **不要用 `gpioget` 讀 LiDAR 的供電腳位**：它會把腳位切成輸入，可能讓 LiDAR 斷電。要看電位用 `sudo grep -E 'PBB\.0[01]' /sys/kernel/debug/gpio`。
 - **LiDAR 供電只交給 `lidar-power.service`**：服務在跑時不要用 `lidar_pwr.py`。
 
@@ -48,7 +50,7 @@
 |---|---|
 | 機器 | 相機（前、後）、LiDAR、USB Sensor Board、USB MIC、FN990（有 SIM 卡）、Wi-Fi/BT 模組、GPS 天線都接好 |
 | 傳檔 | 整個 `AGX_SOM_Board_Test/project` 資料夾複製到感知板的 `~/Documents/AGX_SOM_Board_Test/project`。確認底下有 `offline_pkgs/`、`20261106_we310k6_v9_3.zip`、`camera/` 內的驅動包和規則檔、`gps/` 內的兩支設定腳本（`offline_setup.sh` 的 3/7、4/7 會呼叫）、`i2c/i2c.py`（`board_test.py` 的 `i2c` 項目會呼叫它）、`lidar/lidar_livox.py`。複製前確認來源資料夾裡沒有別台留下的 `lidar/configure`（每台的 LiDAR 埠和 IP 不同，這個檔要在每台上各自產生） |
-| 傳到運動板 | 專案內的 `motion_board_module/imu/imu_yis.py` → 運動板 `~/` |
+| 運動板 | 另見 [MOTION_SETUP.md](MOTION_SETUP.md) 的「環境準備」 |
 | 不用另外傳 | 相機驗證程式（`camera/camera_v4l2.py`）和串流工具（`camera/stream/`）都已在專案內 |
 | 帳號 | 感知板上要有 `syncrobotic` 帳號（`id syncrobotic` 有輸出）。LiDAR 供電服務用這個帳號執行，沒有這個帳號時階段 1 不會安裝它，並列為失敗 |
 | 記錄機器身分 | 同一份映像檔的主機名稱和 IP 都相同，**用 Jetson 序號當作機器編號**：`cat /proc/device-tree/serial-number`。不用手動記：階段 4、5 的 `--board-sn "$(tr -d '\0' < /proc/device-tree/serial-number)"` 會在執行時自己讀出來（這個寫法 2026-12-08 新增，尚未實機執行） |
@@ -204,7 +206,7 @@ sudo python3 board_test.py --manual --board-sn "$(tr -d '\0' < /proc/device-tree
 
 ## 階段 6：感測器系統整合驗證
 
-各模組的完整說明都在專案內：相機 `camera/README.md`、LiDAR `lidar/README.md`、IMU `motion_board_module/imu/README.md`。
+各模組的完整說明都在專案內：相機 `camera/README.md`、LiDAR `lidar/README.md`。運動板的 IMU 見 [MOTION_SETUP.md](MOTION_SETUP.md)。
 
 ### 相機（感知板）
 
@@ -243,12 +245,6 @@ python3 lidar/lidar_livox.py --host-ip <目的地IP> --lidar-ip <LiDAR IP>
 
 狀態一直是 `ERROR`（故障碼 `0x0210xxxx`–`0x0219xxxx`）時，做一次確實的斷電再上電（`lidar/lidar_flow.md` 第 6 節）。服務重啟只斷電 0.1 秒，可能不夠，要分開停止和啟動。
 
-### IMU（運動板）
-
-```bash
-python3 ~/imu_yis.py          # 機器人靜止 10 秒
-```
-
 ## 階段 7：保存結果
 
 每台機器保存以下資料，並以 Jetson 序號命名：
@@ -256,7 +252,8 @@ python3 ~/imu_yis.py          # 機器人靜止 10 秒
 - `offline_setup.sh` 的完整輸出
 - `check_env.py`、`install_camera.sh --verify` 的輸出
 - `test_logs/` 底下 board_test 的 log 和 JSON
-- `camera-results/`、LiDAR、IMU 的結果資料夾（含 `result.json` 和 `manifest.json`）
+- `camera-results/`、LiDAR 的結果資料夾（含 `result.json` 和 `manifest.json`）
+- 運動板的結果，見 [MOTION_RUN_STEPS.md](MOTION_RUN_STEPS.md) 第 7 步
 - `lidar/configure`（這台的 LiDAR 埠、LiDAR IP、目的地 IP）
 
 ## 出問題時

@@ -1,0 +1,21 @@
+# Files used on the Linux boards: always LF, even when checked out on Windows
+# (core.autocrlf=true would otherwise turn them into CRLF, and bash fails on CRLF scripts).
+*.sh     text eol=lf
+*.py     text eol=lf
+*.md     text eol=lf
+*.rules  text eol=lf
+*.c      text eol=lf
+*.h      text eol=lf
+*.cpp    text eol=lf
+*.rs     text eol=lf
+Makefile text eol=lf
+
+# Binaries: never convert
+*.deb    binary
+*.whl    binary
+*.ko     binary
+*.zip    binary
+*.tgz    binary
+*.bin    binary
+*.a      binary
+*.o64    binary
