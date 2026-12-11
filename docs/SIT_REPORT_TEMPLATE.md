@@ -27,7 +27,7 @@
 | PASS | 符合通過條件 |
 | FAIL | 不符合；備註寫原因和當時的輸出 |
 | WARN | 能動作但有疑慮，例如 LiDAR 的 UDP 埠被應用程式佔用 |
-| 未測 | 這次沒測；備註寫原因，例如「安全限制：CAN／馬達」 |
+| 未測 | 這次沒測；備註寫原因，例如「沒有 SIM 卡」「通過門檻待定」 |
 | N/A | 這台機器沒有這個配置 |
 
 ## 3. AI 板（感知板）項目
@@ -56,11 +56,11 @@
 
 | 編號 | 項目 | 方法 | 通過條件 | 結果 | 備註 |
 |---|---|---|---|---|---|
-| MB-01 | YIS IMU | RUN_STEPS 第 19 步 `imu_yis.py` | 程式判定 PASS | | 目前唯一有判定的運動板項目 |
-| MB-02 | CAN 轉接器辨識 | `lsusb`；`ls -l /dev/ttyACM*` | 兩個 Innodisk 轉接器都在，`ttyACM0`、`ttyACM1` 都有出現 | | 只讀，不啟用介面 |
-| MB-03 | 馬達 CAN 介面啟用（can1–can4） | Innodisk 啟動腳本 | 四個介面都是 UP，1 Mbps | | 未測：安全限制（CAN） |
-| MB-04 | 四腿馬達通訊 | 待定 | 待定 | | 未測：安全限制（CAN、馬達）；測試用的 `302`–`304` 訊框是什麼命令還不清楚 |
-| MB-05 | BMS 讀值（can0） | `bms_can/bms_can0_monitor.py` 或 `bms_soc_voltage_logger.py` | 有收到資料；電芯壓差、溫度、SOC 的門檻待定 | | 未測：安全限制（CAN，程式會送 `0x87`／`0x86`） |
+| MB-01 | YIS IMU | RUN_STEPS 第 19 步 `imu_yis.py` | 程式判定 PASS | | |
+| MB-02 | CAN 轉接器辨識 | RUN_STEPS 第 20 步 `can_adapter_check.py` | OVERALL: PASS（C1 `196d:f001` 剛好 2 個；C2 兩個 USB by-path 連結各指到不同 `ttyACM*`；C3 驅動是 `cdc_acm`；C4 和 `motor_can/script_cfgs` 的對應一致；C6 `emuc2socketcan.ko` 已安裝且版本相符、`emucd_64` 可執行） | | 只讀，不啟用介面；C4 不一致是 WARN |
+| MB-03 | 馬達 CAN 介面啟用（can1–can4） | RUN_STEPS 第 21 步：`innodisk_can_rename_start.sh` 啟動，再跑 `can_iface_check.py` | OVERALL: PASS（D1 四個介面存在；D2 都是 UP；D4 兩個 `emucd_64` 在跑、對應正確、參數 `-f0 -s9`（CAN2.0B、1 Mbps）；D5 錯誤計數 0） | | 驅動不回報 bitrate／狀態時 D3 是 INFO；D6 收包數只記錄 |
+| MB-04 | 四腿馬達通訊 | RUN_STEPS 第 22 步 `motor_can_check.py`，確認後輸入 `y` | OVERALL: PASS（E1 送出前匯流排安靜；E2 12 顆馬達（4 腿 × 關節 ID 2、3、4）都在正確介面回覆；E3 回覆的關節 ID 正確、同一關節 ID 四腿設定一致） | | 前置：MB-03 PASS、架高、急停可及、Rust 控制程式沒在跑。只送讀設定命令（`0x302`–`0x304`），不致能馬達。腿位對應未驗 |
+| MB-05 | BMS 讀值（can0） | `bms_can/bms_can0_monitor.py` 或 `bms_soc_voltage_logger.py` | 有收到資料；電芯壓差、溫度、SOC 的門檻待定 | | 待定：判定程式和門檻還沒做；程式會送 `0x87`／`0x86` |
 | MB-06 | 急停按鈕輸入 | 讀 GPIO02、GPIO04 | 按下和放開時讀值會改變 | | 實際接線待確認；GPIO02 的腳位名稱兩個檔案寫的不一樣（PP.06／PAC.05） |
 | MB-07 | 狀態燈（WS2814） | `led_ws2814/ws2814_x4_and_estop_system.py` 目視 | 4 顆燈都亮，顏色正確 | | |
 | MB-08 | BNO085 IMU | 待定 | 待定 | | 裝在哪塊板、用哪個 UART 待確認 |
@@ -72,8 +72,8 @@
 | SYS-01 | 板間網路 | 兩邊互相 ping，持續時間待定 | 不掉包；延遲門檻待定 | | 兩塊板的連接方式待確認 |
 | SYS-02 | 時間同步 | 兩邊執行 `chronyc tracking` | 時鐘差門檻待定 | | |
 | SYS-03 | 開機和電源順序 | 用電池開機 | 兩塊板都正常開機，`lidar-power.service` 是 active | | 關機一律 `sync && sudo poweroff`，再按電池鍵斷電、等 10 秒 |
-| SYS-04 | 急停鏈 | 按急停 | 兩邊都進入安全狀態 | | 未測：安全限制（馬達） |
-| SYS-05 | 控制命令路徑 | AI 板送命令，運動板回應 | 待定 | | 未測：安全限制（CAN、馬達） |
+| SYS-04 | 急停鏈 | 按急停 | 兩邊都進入安全狀態 | | 待定：方法和程式還沒做；涉及馬達 |
+| SYS-05 | 控制命令路徑 | AI 板送命令，運動板回應 | 待定 | | 待定：方法和程式還沒做；涉及 CAN、馬達 |
 | SYS-06 | 同時負載 | 相機、LiDAR、IMU 同時運作，持續時間待定 | 不掉資料；溫度門檻待定 | | 找單項測試抓不到的問題，例如頻寬、散熱 |
 
 ## 6. 總結
@@ -96,21 +96,23 @@
 
 ## 7. 附件
 
-照 [RUN_STEPS.md](RUN_STEPS.md) 第 21 步收集，以 AI 板序號命名：
+照 [RUN_STEPS.md](RUN_STEPS.md) 第 24 步收集，以 AI 板序號命名：
 
 - `offline_setup.sh`、`check_env.py`、`install_camera.sh --verify` 的輸出
 - `test_logs/`（`board_test` 的 log 和 JSON）
 - `camera-results/`、`lidar-results/`、IMU 的結果資料夾
 - `lidar/configure`
 - 第 8 步的相機截圖（如果有）
-- 運動板和跨板項目的指令輸出
+- 運動板 `/home/nvidia/project/test_logs/`（`can_adapter_check`、`can_iface_check`、`motor_can_check` 的 log 和 JSON）
+- 運動板和跨板其他項目的指令輸出
 
 ## 待確認事項
 
 | 事項 | 影響的項目 |
 |---|---|
 | 運動板和跨板的通過門檻（電芯壓差、溫度、SOC、時鐘差、網路延遲、負載時間） | MB-05、SYS-01、SYS-02、SYS-06 |
-| CAN、馬達相關測試何時、由誰放寬安全限制 | MB-03、MB-04、MB-05、SYS-04、SYS-05 |
+| 腿位對應（腳本註解寫 `can1`=右後、`can2`=右前、`can3`=左前、`can4`=左後，未實機驗證） | MB-04 與之後會讓馬達出力的項目 |
+| 運動板型號（`BOARD_DISCOVERY` 記為 Orin Nano Super 開發套件，不是 AGX Orin） | 整機資訊 |
 | 兩塊板之間的連接方式 | SYS-01、SYS-05 |
 | GPIO02、GPIO04 實際接到什麼 | MB-06 |
 | BNO085 裝在哪塊板 | MB-08 |

@@ -11,7 +11,7 @@
 
 - 不碰 GPIO35（`PH.00`，蜂鳴器）。
 - 不用 `reboot`：用 `sync && sudo poweroff`，再按電池鍵斷電，等 10 秒以上再開機。
-- 不碰馬達、CAN。
+- CAN 測試只照 MB-02 到 MB-04 的程式做（BMS 另定）。會送訊框或可能讓馬達動作的程式，執行前要機器狗架高、急停可及、Rust 控制程式沒在跑。
 - 不用 `gpioget` 讀 LiDAR 的供電腳位。
 - LiDAR 供電只交給 `lidar-power.service`；服務在跑時不要用 `lidar_pwr.py`。
 
@@ -33,6 +33,7 @@ Jetson 序號（機器編號）不用手動記：指令裡的 `"$(tr -d '\0' < /
 - 硬體接好：前後相機、LiDAR、USB Sensor Board、USB MIC、FN990（含 SIM 卡）、Wi-Fi/BT 模組、GPS 天線。
 - 整個 `project/` 資料夾複製到感知板的 `~/Documents/AGX_SOM_Board_Test/project`。複製前確認裡面沒有別台留下的 `lidar/configure`。
 - `motion_board_module/imu/imu_yis.py` 複製到運動板的 `~/`。
+- 運動板 CAN 用的檔案複製到運動板的 `/home/nvidia/project/`，放在同一層：`can_adapter_check.py`、`can_iface_check.py`、`motor_can_check.py`、`innodisk_can_rename_start.sh`，以及整個 `motor_can/` 資料夾。
 - 感知板上要有 `syncrobotic` 帳號。
 
 ## A. 安裝（階段 1、2）
@@ -311,9 +312,65 @@ sudo ss -ulpn | grep -E ':56[234]01'
 python3 ~/imu_yis.py
 ```
 
+### 20. CAN 轉接器辨識（MB-02，在運動板上執行）
+
+只讀，不啟用介面、不收發 CAN，不需要 sudo。
+
+```bash
+cd ~/project && python3 can_adapter_check.py
+```
+
+通過條件：`OVERALL: PASS`（C1–C4、C6 都過；C5 只記錄）。Log 和 JSON 存在運動板的 `~/project/test_logs/`。
+
+| 結果 | 下一步 |
+|---|---|
+| C6 FAIL：`emucd_64` 沒有執行權限 | 從 Windows 複製過來會掉執行權限。執行 `chmod +x motor_can/emucd_64 motor_can/utility/emucd_64` 後重跑 |
+| C1 FAIL：`196d:f001` 不是 2 個 | 檢查兩個 Innodisk 轉接器的 USB 線 |
+| C4 WARN | `motor_can/script_cfgs` 的對應和實際 USB 位置不一致；第 21 步用的啟動腳本是照 USB 位置，不受影響，記在備註 |
+
+### 21. 啟用馬達 CAN 介面（MB-03，在運動板上執行）
+
+先確認：機器狗架高、馬達有電、急停可及、Rust 馬達控制程式沒在跑。
+
+```bash
+cd ~/project && bash innodisk_can_rename_start.sh
+```
+
+- 腳本內部會用 `sudo`，可能要輸入密碼。
+- 過程中出現一次 `Killed` 是腳本結束舊的 `emucd_64` 造成，無害。
+- 不要加 `G2_INNODISK_RUN_TEST=1`。
+
+啟動完成後檢查：
+
+```bash
+python3 can_iface_check.py
+```
+
+通過條件：`OVERALL: PASS`（D1、D2、D4、D5 都過；驅動不回報速率時 D3 是 INFO；D6 收包數只記錄）。介面保持啟用，直接做第 22 步。
+
+### 22. 四腿馬達通訊（MB-04，在運動板上執行）
+
+前置條件同第 21 步，且第 21 步 PASS。程式只送讀設定命令（`0x302`–`0x304`），不致能馬達。
+
+```bash
+python3 motor_can_check.py
+```
+
+程式會先監聽 1 秒，確認匯流排安靜，再列出要送的 12 個訊框；看過後輸入 `y` 才會送。
+
+通過條件：`OVERALL: PASS`（E1 匯流排安靜；E2 12 顆馬達都在正確介面回覆；E3 回覆的關節 ID 正確、同一關節 ID 四腿設定一致）。
+
+| 結果 | 下一步 |
+|---|---|
+| E1 FAIL：送出前就有資料 | 有別的程式在用 CAN（通常是 Rust 控制程式），程式不會送任何訊框。停掉那個程式要先問負責人 |
+| E2 FAIL：某幾顆沒回覆 | 記下是哪個介面、哪個關節 ID，檢查那條腿的接線和馬達供電 |
+| E3 WARN | 同一關節 ID 在不同腿的設定不一致，記在備註 |
+
+腿位對應（`can1` = 右後…）這一步驗不到，見 SIT 報告範本的「待確認事項」。
+
 ## E. 收尾（階段 7）
 
-### 20. 還原臨時 IP（第 12 步或「之後每次開機」有加才做）
+### 23. 還原臨時 IP（第 12 步或「之後每次開機」有加才做）
 
 ```bash
 . lidar/configure && sudo ip addr del "$LIDAR_HOST_IP/32" dev "$LIDAR_PORT"
@@ -321,7 +378,7 @@ python3 ~/imu_yis.py
 
 `lidar/configure` 不用刪，下次開機還要用。
 
-### 21. 保存結果
+### 24. 保存結果
 
 以 Jetson 序號命名，收集以下資料。序號可以從 `lidar/configure` 的第一行、`test_logs/` 的檔名（`board_test_<序號>_<時間>`）看到，或再執行一次 `cat /proc/device-tree/serial-number; echo`：
 
@@ -330,10 +387,11 @@ python3 ~/imu_yis.py
 - `test_logs/`（第 15、16 步）
 - `camera-results/`、`lidar-results/`、IMU 的結果資料夾
 - `lidar/configure`
+- 運動板 `~/project/test_logs/`（第 20–22 步）
 
 另外在 `lidar/lidar_flow.md` 的附錄補一列這台的埠、兩個 IP 和判定。
 
-整機的 SIT 報告用 [SIT_REPORT_TEMPLATE.md](SIT_REPORT_TEMPLATE.md) 填寫，AI 板項目的編號對應這份的步驟。
+整機的 SIT 報告用 [SIT_REPORT_TEMPLATE.md](SIT_REPORT_TEMPLATE.md) 填寫，AI 板和運動板 MB-01 到 MB-04 的項目都標了對應這份的步驟。
 
 ## 出問題時
 

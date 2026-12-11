@@ -2,7 +2,7 @@
 
 > 2026-12-04 整理，2026-12-07、2026-12-08 更新。
 >
-> **只要照順序下指令**：看同資料夾的 [RUN_STEPS.md](RUN_STEPS.md)（21 步，含每一步的通過條件）。本文件是各階段的說明、已知問題和排除方式。
+> **只要照順序下指令**：看同資料夾的 [RUN_STEPS.md](RUN_STEPS.md)（24 步，含每一步的通過條件）。本文件是各階段的說明、已知問題和排除方式。
 >
 > **路徑說明**：本文件在 `docs/`。文中沒有特別註明的路徑（例如 `camera/README.md`、`lidar/lidar_flow.md`、`i2c/i2c.py`）都相對於 `project/`。
 >
@@ -38,7 +38,7 @@
 
 - **不要碰 GPIO35**（PH.00，J30 pin 18）：接著蜂鳴器。`lidar_pwr.py test` 也禁止使用。2026-12-08 起本專案的 `lidar/lidar_pwr.py` 已拿掉 `GPIO35` 和 `test` 兩個選項；板子上若還留著舊版檔案，這條規則照樣適用。
 - **不要用 `reboot`**：要重開時，先 `sync && sudo poweroff`，再按電池鍵斷電，等 10 秒以上再開機。
-- 不碰馬達、CAN。
+- CAN 測試只照 MB-02 到 MB-04 的程式做（BMS 另定）。會送訊框或可能讓馬達動作的程式，執行前要機器狗架高、急停可及、Rust 控制程式沒在跑。
 - **不要用 `gpioget` 讀 LiDAR 的供電腳位**：它會把腳位切成輸入，可能讓 LiDAR 斷電。要看電位用 `sudo grep -E 'PBB\.0[01]' /sys/kernel/debug/gpio`。
 - **LiDAR 供電只交給 `lidar-power.service`**：服務在跑時不要用 `lidar_pwr.py`。
 

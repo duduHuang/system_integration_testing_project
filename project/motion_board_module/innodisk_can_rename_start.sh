@@ -20,7 +20,17 @@ restore_tty() {
 trap restore_tty EXIT INT TERM
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT_DIR="${G2_INNODISK_DIR:-$SCRIPT_DIR}"
+# emucd_64 location: G2_INNODISK_DIR if set; otherwise next to this script, else motor_can/
+# (same search order as can_adapter_check.py).
+if [[ -n "${G2_INNODISK_DIR:-}" ]]; then
+  ROOT_DIR="$G2_INNODISK_DIR"
+elif [[ -e "$SCRIPT_DIR/emucd_64" || -e "$SCRIPT_DIR/utility/emucd_64" ]]; then
+  ROOT_DIR="$SCRIPT_DIR"
+elif [[ -d "$SCRIPT_DIR/motor_can" ]]; then
+  ROOT_DIR="$SCRIPT_DIR/motor_can"
+else
+  ROOT_DIR="$SCRIPT_DIR"
+fi
 UTILITY_DIR="${G2_INNODISK_UTILITY_DIR:-$ROOT_DIR}"
 export LD_LIBRARY_PATH="$UTILITY_DIR:${UTILITY_DIR}/utility:${LD_LIBRARY_PATH:-}"
 
@@ -202,6 +212,6 @@ done
 
 # G2_INNODISK_RUN_TEST=1 ./innodisk_can_rename_start.sh
 # G2_INNODISK_RUN_TEST=1 G2_INNODISK_TEST_WAIT=2.5 ./innodisk_can_rename_start.sh
-if [[ "${G2_INNODISK_RUN_TEST}" == "1" ]]; then
+if [[ "${G2_INNODISK_RUN_TEST:-0}" == "1" ]]; then
   run_can_test
 fi

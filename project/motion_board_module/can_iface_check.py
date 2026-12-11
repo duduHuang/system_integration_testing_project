@@ -2,7 +2,9 @@
 """MB-03 馬達 CAN 介面啟用檢查（運動板，只讀）。
 
 先由使用者手動啟動（機器狗架高、馬達有電）：
-    sudo ./innodisk_can_rename_start.sh        # 不要加 G2_INNODISK_RUN_TEST=1
+    bash innodisk_can_rename_start.sh          # 腳本內部會用 sudo；不要加 G2_INNODISK_RUN_TEST=1
+    （emucd_64 預設找腳本旁邊，找不到時用 motor_can/；也可用 G2_INNODISK_DIR 指定。
+     過程中出現一次 "Killed" 是 pkill 舊的 emucd_64 造成，無害。）
 再執行本程式確認 can1–can4 都已正確啟用。測完介面保持啟用，留給 MB-04。
 
 本程式只讀 /sys、/proc 與 `ip -d -j link show` 的輸出；
